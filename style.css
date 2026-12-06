@@ -55,3 +55,20 @@
 .inventory-detail{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px;border:1px solid #5ccce655;border-radius:8px;background:#0c1824}.detail-icon{font-size:32px;width:42px;text-align:center}.detail-copy{flex:1;min-width:0}.detail-copy small{display:block;color:#67d8f2;font-size:8px;text-transform:uppercase;letter-spacing:1px}.detail-copy b{font-size:11px}.detail-copy p{margin:4px 0 0;color:#a9b8c6;font-size:9px;line-height:1.35}.inventory-detail>button{border:1px solid #50c9e8;background:#12384a;color:#c8f7ff;border-radius:6px;padding:9px 10px;font-size:8px;letter-spacing:.5px;white-space:nowrap}.inventory-footer{margin-top:9px;color:#8495a6;font-size:8px;text-align:center}.inventory-footer strong{color:#e7c77e}
 @media(pointer:coarse){.gear-toggle{top:115px;right:10px}.inventory-panel{top:49%;max-height:76vh;padding:12px}.bag-items{grid-template-columns:repeat(4,minmax(0,1fr));max-height:155px}.inventory-slot{min-height:72px}}
 @media(max-width:380px){.bag-items{grid-template-columns:repeat(3,minmax(0,1fr))}.inventory-detail{align-items:flex-start;flex-wrap:wrap}.inventory-detail>button{margin-left:auto}}
+
+/* Arte vetorial original dos equipamentos e paper-doll clássico */
+.inventory-equipment{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:9px 0;padding:8px;background:radial-gradient(ellipse at center,#24394a88,#0a111bcc);border:1px solid #64869a55;border-radius:8px}
+.paper-slot{min-width:0;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid #52677966;border-radius:6px;background:linear-gradient(145deg,#1d2a37,#0b111a);padding:5px}
+.paper-slot small{font-size:6px;letter-spacing:.6px;color:#9eafbd}
+.paper-slot b{font-size:6px;letter-spacing:.35px;color:#8195a6}
+.paper-slot.is-equipped{border-color:#c5a35d;background:linear-gradient(145deg,#40351f,#171a20);box-shadow:inset 0 0 12px #d7ae4b22}
+.paper-slot.is-equipped b{color:#f1d58f}
+.item-art{display:block;width:34px;height:34px;flex:0 0 auto;filter:drop-shadow(0 2px 3px #000b) drop-shadow(0 0 4px #70dfff22)}
+.paper-slot .item-art{width:37px;height:37px}
+.inventory-slot .item-art{width:39px;height:39px}
+.inventory-slot.selected .item-art{filter:drop-shadow(0 0 7px #64ddff99)}
+.inventory-slot.equipped{border-color:#d0ae62;box-shadow:inset 0 0 12px #c69a3b22}
+.detail-art{width:48px;height:48px}
+.slot-locked{font-size:25px;color:#526575;line-height:37px}
+.inventory-slot .item-name{font-size:8px;font-weight:600;color:#d9e6ef}
+@media(max-width:390px){.inventory-equipment{gap:4px;padding:6px}.paper-slot{min-height:68px;padding:3px}.paper-slot .item-art{width:31px;height:31px}.paper-slot small,.paper-slot b{font-size:5px}}
