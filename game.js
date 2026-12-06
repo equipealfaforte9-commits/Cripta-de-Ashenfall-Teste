@@ -169,6 +169,17 @@ function updateLoot(){
 }
 let inventoryCategory='all',inventorySelection='potion';
 const itemInfo={potion:{name:'Poção de vida',icon:'⚗️',type:'Consumível',description:'Recupera até 35 pontos de vida. Recarga de 8 segundos.',category:'consumable'},helmet:{name:'Elmo de ferro',icon:'⛑️',type:'Equipamento · Cabeça',description:'Reduz o dano recebido.',category:'gear'},armor:{name:'Armadura de ferro',icon:'🛡️',type:'Equipamento · Peitoral',description:'Uma couraça reforçada que aumenta sua defesa.',category:'gear'},wings:{name:'Asas antigas',icon:'🪽',type:'Equipamento · Costas',description:'Relíquia antiga envolta em energia.',category:'gear'},weapon:{name:'Espada de aço',icon:'⚔️',type:'Equipamento · Arma',description:'Aumenta o dano causado aos esqueletos.',category:'gear'},shield:{name:'Escudo reforçado',icon:'🔰',type:'Equipamento · Mão secundária',description:'Reduz o dano recebido.',category:'gear'},bone:{name:'Fragmento ósseo',icon:'🦴',type:'Material',description:'Pode ser vendido ao comerciante.',category:'material'},coin:{name:'Moedas antigas',icon:'🪙',type:'Moeda',description:'Use na ferraria para comprar itens.',category:'material'}};
+const itemArt={
+ helmet:'<path d="M19 48Q17 20 48 13Q79 20 77 48L70 57H26Z"/><path d="M25 43H71M48 14V7L57 16M27 57L22 66H74L69 57"/><path d="M38 28L48 22L58 28"/>',
+ armor:'<path d="M31 17L42 11H54L65 17L79 31L68 45L62 38V78H34V38L28 45L17 31Z"/><path d="M34 38L48 46L62 38M48 46V78M38 21L48 29L58 21"/><path d="M40 55H56"/>',
+ wings:'<path d="M46 43Q23 6 10 20Q13 48 39 58Q17 54 18 76Q39 72 48 56Q57 72 78 76Q83 54 57 58Q83 48 86 20Q73 6 50 43Z"/><path d="M46 49L26 25M43 57L25 55M52 49L72 25M55 57L73 55"/>',
+ weapon:'<path d="M58 10L78 5L72 25L47 57L39 49Z"/><path d="M34 54L47 67M25 64L39 50M31 72L49 54"/><path d="M59 14L68 23"/>',
+ shield:'<path d="M48 8L78 19V43Q75 68 48 84Q21 68 18 43V19Z"/><path d="M48 15V76M26 25L70 25M31 54L48 68L65 54"/><path d="M48 29L55 40L48 51L41 40Z"/>',
+ potion:'<path d="M39 12H57V25L65 34V73Q48 86 31 73V34L39 25Z"/><path d="M39 19H57M34 53Q48 44 62 53V72Q48 82 34 72Z"/><path d="M42 60L48 54L54 60"/>',
+ bone:'<path d="M27 27Q16 13 9 24Q4 34 18 39L61 69Q66 84 78 77Q89 68 75 59L35 30Q36 16 27 27Z"/><path d="M22 35L68 68"/>',
+ coin:'<circle cx="48" cy="48" r="34"/><circle cx="48" cy="48" r="25"/><path d="M57 32Q47 24 39 33Q33 40 48 47Q63 54 56 64Q49 72 37 63M48 25V71"/>'
+};
+function itemIcon(id,extra=''){return '<svg class="item-art '+extra+'" viewBox="0 0 96 96" aria-hidden="true"><defs><linearGradient id="metal-'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f3e3b0"/><stop offset=".42" stop-color="#a9c5d4"/><stop offset="1" stop-color="#526f87"/></linearGradient></defs><g fill="url(#metal-'+id+')" stroke="#e4f6ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">'+(itemArt[id]||itemArt.coin)+'</g></svg>'}
 function inventoryOwned(){const a=[];if(inventory.potion>0)a.push({id:'potion',count:inventory.potion});for(const slot of ['helmet','armor','wings','weapon','shield'])if(unlockedGear[slot])a.push({id:slot,count:1});if(loot.bone>0)a.push({id:'bone',count:loot.bone});if(loot.coin>0)a.push({id:'coin',count:loot.coin});return a}
 function inventoryAction(){if(inventorySelection==='potion'){usePotion();return}if(['helmet','armor','wings','weapon','shield'].includes(inventorySelection)){setGear(inventorySelection,!gearState[inventorySelection]);return}if(inventorySelection==='bone')toast('Leve os fragmentos ao comerciante para vender.');if(inventorySelection==='coin')toast('Use suas moedas na ferraria.')}
 function renderInventory(){
@@ -177,9 +188,10 @@ function renderInventory(){
  if(!visible.some(o=>o.id===inventorySelection))inventorySelection=visible[0]?.id||'';root.innerHTML='';
  if(!visible.length)root.innerHTML='<div class="inventory-empty">Nenhum item nesta categoria.</div>';
  for(const entry of visible){const info=itemInfo[entry.id],card=document.createElement('button');card.type='button';card.className='inventory-slot'+(entry.id===inventorySelection?' selected':'')+(['helmet','armor','wings','weapon','shield'].includes(entry.id)&&gearState[entry.id]?' equipped':'');
- card.innerHTML='<span class="item-icon">'+info.icon+'</span><span class="item-name">'+info.name+'</span><small>×'+entry.count+'</small>';card.addEventListener('click',()=>{inventorySelection=entry.id;renderInventory()});root.appendChild(card)}
+ card.innerHTML=itemIcon(entry.id)+'<span class="item-name">'+info.name+'</span><small>×'+entry.count+'</small>';card.addEventListener('click',()=>{inventorySelection=entry.id;renderInventory()});root.appendChild(card)}
  const info=itemInfo[inventorySelection],detail=document.querySelector('#inventory-detail');if(detail){if(!info)detail.innerHTML='<b>Mochila vazia</b><p>Derrote inimigos para encontrar itens.</p>';else{const isGear=info.category==='gear',equipped=isGear&&gearState[inventorySelection];detail.innerHTML='<div class="detail-icon">'+info.icon+'</div><div class="detail-copy"><small>'+info.type+'</small><b>'+info.name+'</b><p>'+info.description+'</p></div><button id="inventory-action">'+(inventorySelection==='potion'?'USAR POÇÃO':isGear?(equipped?'REMOVER':'EQUIPAR'):'DETALHES')+'</button>';detail.querySelector('#inventory-action').addEventListener('click',inventoryAction)}}
- const count=document.querySelector('#inventory-count');if(count)count.textContent=owned.length+' tipos de item';
+ const paper=document.querySelector('#inventory-equipment');if(paper){const slots=[['helmet','CABEÇA'],['armor','PEITORAL'],['wings','COSTAS'],['weapon','ARMA'],['shield','ESCUDO']];paper.innerHTML=slots.map(([id,label])=>'<div class="paper-slot '+(gearState[id]?'is-equipped':'')+'"><small>'+label+'</small>'+(unlockedGear[id]?itemIcon(id):'<span class="slot-locked">?</span>')+'<b>'+(gearState[id]?'EQUIPADO':unlockedGear[id]?'DISPONÍVEL':'BLOQUEADO')+'</b></div>').join('')}
+  const count=document.querySelector('#inventory-count');if(count)count.textContent=owned.length+' tipos de item';
 }
 function dropLoot(){
  loot.bone+=1;if(Math.random()<.55)loot.coin+=1;
