@@ -3,7 +3,7 @@
 Protótipo web 3D em desenvolvimento, destinado primeiro a celulares Android em orientação horizontal.
 
 ## Executar
-Sirva os arquivos por um servidor estático (não abra o HTML como arquivo local). Three.js e os modelos são carregados por CDN; é necessária conexão com a internet. O repositório ainda não tem um endereço público de teste configurado.
+Sirva os arquivos por um servidor estático (não abra o HTML como arquivo local). Three.js e os modelos são carregados por CDN; é necessária conexão com a internet. Versão pública de teste: https://equipealfaforte9-commits.github.io/Cripta-de-Ashenfall-Teste/
 
 ## Controles
 - PC: WASD/setas para mover; espaço para atacar; teclas 1, 2 e 3 para habilidades.
@@ -28,7 +28,7 @@ Sirva os arquivos por um servidor estático (não abra o HTML como arquivo local
 
 ## Missões, diálogos e níveis
 - Ancião próximo ao ponto inicial: aproxime-se e toque em FALAR COM O ANCIÃO para conversar e aceitar a missão.
-- Missão inicial: derrotar 3 esqueletos. Recompensa: 10 moedas antigas, 2 poções e 50 EXP.
+- Missão inicial: aceitar o pedido do ancião e derrotar 3 esqueletos. Recompensa: 10 moedas antigas, 2 poções e 50 EXP.
 - Cada esqueleto derrotado concede 25 EXP; a cada 100 EXP o personagem sobe um nível e recebe 3 moedas.
 - Nível, experiência e progresso da missão são salvos localmente.
 
@@ -43,6 +43,6 @@ Sirva os arquivos por um servidor estático (não abra o HTML como arquivo local
 - Créditos e licenças dos recursos: `CREDITS.md`.
 
 ## Limitações conhecidas
-- Ainda não foi validado em navegador Android nem testado em aparelho físico.
+- A publicação no GitHub Pages foi concluída; ainda falta validar a execução visual e os controles em navegador Android/aparelho físico.
 - A trava de orientação depende do suporte do navegador e pode exigir modo tela cheia.
 - O salvamento é local ao navegador/aparelho; ainda não existe sincronização em nuvem, áudio ou servidor multiplayer.
