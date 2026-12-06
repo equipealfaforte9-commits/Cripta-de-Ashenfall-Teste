@@ -273,7 +273,7 @@ function refreshProgress(){
  if(levelLabel)levelLabel.textContent='NV. '+String(playerLevel).padStart(2,'0');
  const bar=document.querySelector('.xp i');if(bar)bar.style.width=state.xp+'%';
  const title=document.querySelector('.quest b'),desc=document.querySelector('.quest span');
- if(title)title.textContent=questDone?'O pedido do ancião · concluído':'O primeiro sinal';
+ if(title)title.textContent=questDone?'O pedido do ancião · concluído':'A promessa do ancião';
  if(desc)desc.textContent=questDone?'Missão concluída. Explore o vale e continue lutando.':'Derrote '+Math.max(0,3-questProgress)+' esqueletos ('+questProgress+'/3).';
 }
 function awardXP(amount){
