@@ -1,0 +1,311 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const mount=document.querySelector('#game');
+const gltfLoader=new GLTFLoader();
+const skeletonAssetBase='https://cdn.jsdelivr.net/gh/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0@main/addons/kaykit_character_pack_skeletons/Characters/gltf/';
+const medievalAssetBase='https://cdn.jsdelivr.net/gh/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/';
+const worldAssetCache=new Map();
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x87919a);scene.fog=new THREE.FogExp2(0x87919a,.027);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,180);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xc5d9ed,0x342b27,2));
+const sun=new THREE.DirectionalLight(0xffd6a0,2.2);sun.position.set(-12,24,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const stone=mat(0x55565a),dark=mat(0x252b33),moss=mat(0x354438),gold=mat(0xb28a48),wood=mat(0x503b2c),leaf=mat(0x344d3b),bone=mat(0xd1c5a5);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),mat(0x45463c));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+function box(x,y,z,sx,sy,sz,m,group=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;group.add(o);return o}
+function tree(x,z,s=1){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.28*s,2.4*s,7),wood);trunk.position.y=1.2*s;trunk.castShadow=true;g.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.25-i*.2)*s,2.4*s,7),leaf);crown.position.y=(2.4+i*.75)*s;crown.castShadow=true;g.add(crown)}}
+for(let i=0;i<35;i++){let x=(Math.random()-.5)*65,z=(Math.random()-.5)*65;if(Math.abs(x)<9&&Math.abs(z)<10)continue;tree(x,z,.7+Math.random()*.65)}
+function placeWorldModel(path,x,z,scale,rotation=0){if(!worldAssetCache.has(path))worldAssetCache.set(path,gltfLoader.loadAsync(medievalAssetBase+path));worldAssetCache.get(path).then(gltf=>{const model=gltf.scene.clone(true);model.scale.setScalar(scale);model.position.set(x,0,z);model.rotation.y=rotation;model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(model)}).catch(error=>{console.warn('Modelo de cenário não carregado:',path,error)})}
+const naturePath='decoration/nature/';
+[[-19,-18],[-12,-22],[-3,-20],[8,-23],[19,-18],[-22,-5],[-19,9],[-22,20],[-12,22],[1,21],[13,23],[22,15],[20,1],[17,-22]].forEach(([x,z],i)=>placeWorldModel(naturePath+'tree_single_A.gltf',x,z,4.1,i*.37));
+[[-15,-15],[15,-17],[-20,13],[20,18],[-7,23],[7,-23]].forEach(([x,z],i)=>placeWorldModel(naturePath+'rock_single_A.gltf',x,z,5.2,i*.51));
+placeWorldModel('buildings/blue/building_home_A_blue.gltf',-15,-5,5.8,.45);
+placeWorldModel('buildings/blue/building_tavern_blue.gltf',15,-14,5.2,Math.PI);
+placeWorldModel('buildings/blue/building_blacksmith_blue.gltf',16,10,5.4,-.7);
+// Ancient broken walls and gate
+for(let i=0;i<7;i++){box(-8+i*2.5,1.2,-9,2.2,2.4,.8,stone);if(i%2===0)box(-8+i*2.5,2.8,-9,.5,.7,1,dark)}
+for(let i=0;i<6;i++)box(9,1.1,-7+i*2,1,2.2,2,stone);
+box(0,.25,-12,8,.5,1.2,dark);for(let i=0;i<4;i++)box(-5+i*3.3,.7,-12,.35,1.4,.35,gold);
+for(let i=0;i<18;i++){const x=(Math.random()-.5)*40,z=(Math.random()-.5)*40;if(Math.abs(x)<5&&Math.abs(z)<6)continue;const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.45+Math.random()*.8,0),i%2?stone:moss);rock.position.set(x,.25,z);rock.rotation.set(Math.random(),Math.random(),Math.random());rock.castShadow=true;scene.add(rock)}
+// Jogador: cavaleiro KayKit rigado, com animações de movimento e combate.
+const hero=new THREE.Group();scene.add(hero);
+let heroMixer=null,heroActions={},heroActiveAction=null,heroActionHold=0,sword=null;
+function setHeroAction(key){const clip=heroActions[key];if(key==='attack')heroActionHold=Math.max(.55,clip?.duration||.55);if(!clip||!heroMixer)return;if(heroActiveAction&&heroActiveAction.getClip()===clip)return;const next=heroMixer.clipAction(clip);next.reset();const once=key==='attack'||key==='hit'||key==='death';next.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);next.clampWhenFinished=once;next.play();if(heroActiveAction)heroActiveAction.crossFadeTo(next,.14,false);heroActiveAction=next}
+function makeHeroFallback(){const torso=box(0,1.45,0,.72,.85,.42,mat(0x414c5a),hero);box(0,1.55,-.23,.55,.55,.12,mat(0x8b9298),hero);const head=new THREE.Mesh(new THREE.SphereGeometry(.23,8,7),mat(0xb7a88b));head.position.y=2.12;hero.add(head);const helm=new THREE.Mesh(new THREE.ConeGeometry(.27,.48,6),dark);helm.position.y=2.37;hero.add(helm);for(const x of [-.48,.48]){const arm=box(x,1.48,0,.22,.72,.24,mat(0x737b83),hero);arm.rotation.z=x*.3;box(x,.48,0,.27,.85,.3,dark,hero)}sword=box(.58,1.15,-.05,.12,.9,.12,gold,hero);sword.rotation.z=-.25;box(-.58,1.35,-.05,.12,.72,.58,mat(0x293b51),hero)}
+const knightUrl='https://cdn.jsdelivr.net/gh/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0@main/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb';
+gltfLoader.load(knightUrl,gltf=>{const model=gltf.scene;model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model);const height=Math.max(.01,bounds.max.y-bounds.min.y);const scale=1.95/height;model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});hero.add(model);heroMixer=new THREE.AnimationMixer(model);const clips=gltf.animations||[];const find=re=>clips.find(c=>re.test(c.name));heroActions={idle:find(/^Idle$/i)||find(/Idle/i),walk:find(/Running_A|Walking_A|Walking|Running/i),attack:find(/1H_Melee_Attack_Slice_Horizontal|1H_Melee_Attack_Chop/i),hit:find(/Hit_A/i),death:find(/Death_A/i)};setHeroAction('idle');toast('Cavaleiro 3D carregado')},undefined,error=>{console.error('Falha ao carregar cavaleiro KayKit:',error);makeHeroFallback();toast('Modelo do cavaleiro indisponível: usando visual provisório')});
+function setEnemyAction(e,key){if(key==='hit')e.actionHold=.38;const clip=e.actions?.[key];if(!clip||!e.mixer)return;const current=e.activeAction;if(current&&current.getClip()===clip)return;const next=e.mixer.clipAction(clip);next.reset();const once=key==='hit'||key==='death';next.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);next.clampWhenFinished=once;next.play();if(current)current.crossFadeTo(next,.16,false);e.activeAction=next}
+function skeleton(x,z,file){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const e={g,hp:3,alive:true,cooldown:1+Math.random()*2,mixer:null,actions:{},activeAction:null,loaded:false,actionHold:0};gltfLoader.load(skeletonAssetBase+file,gltf=>{const model=gltf.scene;model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model);const height=Math.max(.01,bounds.max.y-bounds.min.y);const scale=1.8/height;model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});g.add(model);e.mixer=new THREE.AnimationMixer(model);const clips=gltf.animations||[];const find=re=>clips.find(c=>re.test(c.name));e.actions={idle:find(/idle/i),walk:find(/walk|run/i),hit:find(/hit/i),death:find(/death/i)};e.loaded=true;setEnemyAction(e,'idle')},undefined,error=>{console.error('Falha ao carregar personagem KayKit:',error);const fallbackMat=mat(0xd1c5a5);const b=(x,y,z,sx,sy,sz)=>box(x,y,z,sx,sy,sz,fallbackMat,g);b(0,1.35,0,.42,.65,.28);const skull=new THREE.Mesh(new THREE.SphereGeometry(.22,8,7),fallbackMat);skull.position.y=1.9;g.add(skull);for(const side of [-1,1]){b(side*.32,1.35,0,.14,.58,.15);b(side*.32,.48,0,.17,.75,.18)}e.loaded=true;toast('Modelo remoto indisponível: usando inimigo provisório.')});return e}
+const enemies=[skeleton(4,-3,'Skeleton_Warrior.glb'),skeleton(-5,-5,'Skeleton_Rogue.glb'),skeleton(7,5,'Skeleton_Mage.glb')];
+const state={x:0,z:3,yaw:0,moveX:0,moveY:0,camYaw:0,camPitch:.28,hp:100,xp:0,attack:0};
+function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),1800)}
+function attack(){if(state.attack>0)return;state.attack=.42;setHeroAction('attack');let target=null,dist=3;for(const e of enemies){if(!e.alive)continue;const d=hero.position.distanceTo(e.g.position);if(d<dist){dist=d;target=e}}if(target){const aim=target.g.position.clone().sub(hero.position);hero.rotation.y=Math.atan2(aim.x,aim.z);target.hp-=1+(gearState.weapon?1:0);target.g.rotation.y+=.5;setEnemyAction(target,'hit');if(target.hp<=0){target.alive=false;setEnemyAction(target,'death');setTimeout(()=>scene.remove(target.g),1600);dropLoot();awardXP(25);recordSkeletonDefeat();saveGame();toast('Esqueleto derrotado · +25 EXP');refreshProgress()}else toast('Golpe certeiro!')}else toast('Golpe no vazio')}
+document.querySelector('#attack').addEventListener('pointerdown',e=>{e.preventDefault();attack()});
+addEventListener('keydown',e=>{if(['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key===' ' )attack()});
+const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let drag=false,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX>innerWidth*.45){drag=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)}});renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;state.camYaw-=(e.clientX-lastX)*.006;state.camPitch=THREE.MathUtils.clamp(state.camPitch+(e.clientY-lastY)*.003,-.05,.8);lastX=e.clientX;lastY=e.clientY});renderer.domElement.addEventListener('pointerup',()=>drag=false);
+const joy=document.querySelector('#joystick'),stick=document.querySelector('#stick');let joyId=null;joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);moveJoy(e)});joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e)});function moveJoy(e){const r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.min(34,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);state.moveX=Math.cos(a)*len/34;state.moveY=Math.sin(a)*len/34;stick.style.transform='translate('+state.moveX*28+'px,'+state.moveY*28+'px)'}function endJoy(){joyId=null;state.moveX=state.moveY=0;stick.style.transform=''}joy.addEventListener('pointerup',endJoy);joy.addEventListener('pointercancel',endJoy);
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);let ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+state.moveX,iz=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+state.moveY;const len=Math.hypot(ix,iz);if(len>.08){ix/=Math.max(1,len);iz/=Math.max(1,len);const ca=Math.cos(state.camYaw),sa=Math.sin(state.camYaw);const dx=ix*ca+iz*sa,dz=-ix*sa+iz*ca;state.x+=dx*dt*4;state.z+=dz*dt*4;hero.rotation.y=Math.atan2(dx,dz);hero.position.y=Math.abs(Math.sin(performance.now()*.012))*.035}else hero.position.y=0;state.x=THREE.MathUtils.clamp(state.x,-22,22);state.z=THREE.MathUtils.clamp(state.z,-22,22);hero.position.x=state.x;hero.position.z=state.z;if(heroMixer)heroMixer.update(dt);if(heroActionHold>0)heroActionHold-=dt;else setHeroAction(len>.08?'walk':'idle');state.attack=Math.max(0,state.attack-dt);if(state.attack>0&&sword){sword.rotation.z=-.25-Math.sin((.42-state.attack)/.42*Math.PI)*1.25}else if(sword)sword.rotation.z=-.25;for(const e of enemies){if(e.mixer)e.mixer.update(dt);if(!e.alive)continue;e.cooldown-=dt;const delta=hero.position.clone().sub(e.g.position);const d=delta.length();if(e.actionHold>0){e.actionHold-=dt}else if(e.loaded&&d>1.7&&d<15){delta.normalize();e.g.position.addScaledVector(delta,dt*.9);e.g.rotation.y=Math.atan2(delta.x,delta.z);setEnemyAction(e,'walk')}else if(e.loaded){setEnemyAction(e,'idle')}if(d<1.7&&e.cooldown<=0){e.cooldown=1.7;setEnemyAction(e,'hit');const defense=(gearState.armor?2:0)+(gearState.shield?1:0)+(gearState.helmet?1:0);const incoming=Math.max(2,7-defense);state.hp=Math.max(0,state.hp-incoming);document.querySelector('#hpbar').style.width=state.hp+'%';toast(state.hp?'O esqueleto atingiu você!':'Você caiu. Recomece a exploração.');if(state.hp<=0){state.x=0;state.z=3;state.hp=100;document.querySelector('#hpbar').style.width='100%';saveGame();toast('Você se recuperou no início das ruínas.')}else saveGame();}}const target=new THREE.Vector3(state.x,1.5,state.z);const offset=new THREE.Vector3(Math.sin(state.camYaw)*8,4+state.camPitch*4,Math.cos(state.camYaw)*8);camera.position.lerp(target.clone().add(offset),.09);camera.lookAt(target);renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+document.querySelector('#sound').onclick=()=>toast('Áudio ambiente será adicionado na próxima etapa');
+
+let potionCooldown=0, whirlwindCooldown=0, dashCooldown=0;
+function usePotion(){
+  if(potionCooldown>0){toast('Poção recarregando');return}
+  if(state.hp>=100){toast('Sua vida já está completa');return}
+  if(inventory.potion<=0){toast('Você não tem poções');return}
+  inventory.potion--;state.hp=Math.min(100,state.hp+35);potionCooldown=8;
+  document.querySelector('#hpbar').style.width=state.hp+'%';
+  renderInventory();saveGame();toast('Poção usada · +35 de vida');
+}
+function whirlwind(){
+  if(whirlwindCooldown>0){toast('Golpe giratório recarregando');return}
+  whirlwindCooldown=5;state.attack=.5;setHeroAction('attack');
+  let hits=0;
+  for(const e of enemies){
+    if(!e.alive||hero.position.distanceTo(e.g.position)>4)continue;
+    e.hp-=1+(gearState.weapon?1:0);hits++;setEnemyAction(e,'hit');
+    if(e.hp<=0){
+      e.alive=false;setEnemyAction(e,'death');dropLoot();awardXP(25);recordSkeletonDefeat();
+      setTimeout(()=>scene.remove(e.g),1600);
+    }
+  }
+  document.querySelector('.xp i').style.width=state.xp+'%';saveGame();
+  refreshProgress()
+  toast(hits?'Golpe giratório · '+hits+' inimigo(s) atingido(s)':'Nenhum inimigo ao alcance');
+}
+function dash(){
+  if(dashCooldown>0){toast('Investida recarregando');return}
+  dashCooldown=3;
+  const forward=new THREE.Vector3(Math.sin(hero.rotation.y),0,Math.cos(hero.rotation.y));
+  state.x=THREE.MathUtils.clamp(state.x+forward.x*3,-22,22);
+  state.z=THREE.MathUtils.clamp(state.z+forward.z*3,-22,22);
+  toast('Investida!');
+}
+document.querySelector('#skill-potion')?.addEventListener('click',usePotion);
+document.querySelector('#skill-spin')?.addEventListener('click',whirlwind);
+document.querySelector('#skill-dash')?.addEventListener('click',dash);
+addEventListener('keydown',e=>{
+  if(e.repeat)return;
+  if(e.key==='1')usePotion();
+  if(e.key==='2')whirlwind();
+  if(e.key==='3')dash();
+});
+
+// Atualiza recargas sem depender de ações do jogador.
+const skillClock=new THREE.Clock();
+function updateSkillCooldowns(){
+  const elapsed=Math.min(skillClock.getDelta(),.1);
+  potionCooldown=Math.max(0,potionCooldown-elapsed);
+  whirlwindCooldown=Math.max(0,whirlwindCooldown-elapsed);
+  dashCooldown=Math.max(0,dashCooldown-elapsed);
+  requestAnimationFrame(updateSkillCooldowns);
+}
+requestAnimationFrame(updateSkillCooldowns);
+
+/* Equipamentos visuais provisórios: peças 3D acopladas ao personagem.
+   Podem ser trocadas individualmente pelo painel de equipamento. */
+const gearRoot=new THREE.Group();hero.add(gearRoot);
+const gearMaterials={
+ steel:new THREE.MeshStandardMaterial({color:0x526273,metalness:.78,roughness:.3}),
+ dark:new THREE.MeshStandardMaterial({color:0x202a38,metalness:.55,roughness:.4}),
+ gold:new THREE.MeshStandardMaterial({color:0xc49a4c,metalness:.8,roughness:.25}),
+ leather:new THREE.MeshStandardMaterial({color:0x493326,roughness:.85}),
+ wing:new THREE.MeshStandardMaterial({color:0xddd6c2,roughness:.8,side:THREE.DoubleSide})
+};
+const gearParts={};
+function gearMesh(name,geometry,material,pos,rot=[0,0,0]){
+ const mesh=new THREE.Mesh(geometry,material);mesh.position.set(...pos);mesh.rotation.set(...rot);
+ mesh.castShadow=true;mesh.receiveShadow=true;gearRoot.add(mesh);gearParts[name]=mesh;return mesh;
+}
+function buildGear(){
+ // Couraça frontal e placas de ombro.
+ gearMesh('armor',new THREE.CylinderGeometry(.37,.31,.66,8,1,true),gearMaterials.steel,[0,1.12,.12],[0,0,0]);
+ gearMesh('armorTrim',new THREE.TorusGeometry(.34,.045,6,8),gearMaterials.gold,[0,1.43,.12],[0,0,0]);
+ gearMesh('shoulderL',new THREE.SphereGeometry(.22,8,6),gearMaterials.gold,[-.43,1.43,.06]);
+ gearMesh('shoulderR',new THREE.SphereGeometry(.22,8,6),gearMaterials.gold,[.43,1.43,.06]);
+ // Elmo com crista.
+ gearMesh('helmet',new THREE.SphereGeometry(.27,10,8,0,Math.PI*2,0,Math.PI*.58),gearMaterials.steel,[0,1.83,.02]);
+ gearMesh('helmRidge',new THREE.ConeGeometry(.09,.34,5),gearMaterials.gold,[0,2.08,.02]);
+ // Escudo à esquerda e espada à direita.
+ gearMesh('shield',new THREE.CylinderGeometry(.32,.28,.09,6),gearMaterials.dark,[-.53,.94,.16],[Math.PI/2,0,-.12]);
+ gearMesh('shieldBoss',new THREE.SphereGeometry(.105,8,6),gearMaterials.gold,[-.53,.94,.22]);
+ const blade=gearMesh('blade',new THREE.BoxGeometry(.085,.78,.055),gearMaterials.steel,[.51,1.02,.16],[0,0,-.12]);
+ gearMesh('bladeGuard',new THREE.BoxGeometry(.32,.07,.1),gearMaterials.gold,[.51,.64,.16]);
+ gearMesh('bladeGrip',new THREE.CylinderGeometry(.045,.045,.22,6),gearMaterials.leather,[.51,.49,.16]);
+ // Asas emplumadas em duas camadas, atrás do tronco.
+ for(const side of [-1,1]){
+   const wing=new THREE.Group();wing.position.set(side*.22,1.34,-.22);wing.rotation.z=side*.22;gearRoot.add(wing);
+   for(let j=0;j<5;j++){
+     const feather=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.42+j*.045,3,5),gearMaterials.wing);
+     feather.position.set(side*(.18+j*.105),.12+j*.13,-.025*j);
+     feather.rotation.z=side*(-.45-j*.09);feather.castShadow=true;wing.add(feather);
+   }
+   gearParts[side<0?'wingL':'wingR']=wing;
+ }
+}
+buildGear();
+const saveKey='ashenfall-save-v1';
+function readSave(){try{return JSON.parse(localStorage.getItem(saveKey)||'{}')}catch(error){return {}}}
+const savedGame=readSave();
+const gearState={helmet:false,armor:false,wings:false,weapon:true,shield:true,...(savedGame.gear||{})};
+const loot={bone:0,coin:0,...(savedGame.loot||{})};
+const inventory={potion:3,...(savedGame.inventory||{})};
+const unlockedGear={helmet:false,armor:false,wings:false,weapon:true,shield:true,...(savedGame.unlockedGear||{})};
+if(Number.isFinite(savedGame.xp))state.xp=THREE.MathUtils.clamp(savedGame.xp,0,99);
+if(Number.isFinite(savedGame.hp))state.hp=THREE.MathUtils.clamp(savedGame.hp,1,100);
+let playerLevel=Math.max(1,Number(savedGame.level)||1);let questProgress=Math.max(0,Number(savedGame.questProgress)||0);let questDone=!!savedGame.questDone;
+function saveGame(){try{localStorage.setItem(saveKey,JSON.stringify({gear:gearState,loot,inventory,unlockedGear,xp:state.xp,hp:state.hp,level:playerLevel,questProgress,questDone}))}catch(error){console.warn('Não foi possível salvar a progressão local:',error)}}
+function updateGearStats(){
+ const damage=1+(gearState.weapon?1:0);
+ const defense=(gearState.armor?2:0)+(gearState.shield?1:0)+(gearState.helmet?1:0);
+ const d=document.querySelector('#gear-damage'),f=document.querySelector('#gear-defense');
+ if(d)d.textContent=damage;if(f)f.textContent=defense;
+}
+function updateLoot(){
+ const bone=document.querySelector('#loot-bone'),coin=document.querySelector('#loot-coin');
+ if(bone)bone.textContent=loot.bone;if(coin)coin.textContent=loot.coin;
+}
+function renderInventory(){
+ const root=document.querySelector('#bag-items');if(!root)return;
+ root.innerHTML='';
+ const potion=document.createElement('button');potion.type='button';
+ potion.textContent='Poção de vida ×'+inventory.potion;potion.disabled=inventory.potion<=0;
+ potion.addEventListener('click',usePotion);root.appendChild(potion);
+ for(const [slot,label] of Object.entries({helmet:'Elmo',armor:'Armadura',wings:'Asas',weapon:'Espada',shield:'Escudo'})){
+  if(!unlockedGear[slot])continue;
+  const item=document.createElement('button');item.type='button';
+  item.textContent=label+(gearState[slot]?' · equipado':' · guardar');
+  item.classList.toggle('equipped',gearState[slot]);
+  item.addEventListener('click',()=>setGear(slot,!gearState[slot]));root.appendChild(item);
+ }
+}
+function dropLoot(){
+ loot.bone+=1;if(Math.random()<.55)loot.coin+=1;
+ if(Math.random()<.2)inventory.potion+=1;
+ const locked=Object.keys(unlockedGear).filter(slot=>!unlockedGear[slot]);
+ if(locked.length&&Math.random()<.35){
+  const slot=locked[Math.floor(Math.random()*locked.length)];unlockedGear[slot]=true;
+  toast('Equipamento encontrado: '+({helmet:'Elmo',armor:'Armadura',wings:'Asas',weapon:'Espada',shield:'Escudo'}[slot]));
+ }else toast('Itens encontrados · fragmento ósseo');
+ updateLoot();renderInventory();saveGame();
+}
+function applyInitialGear(){
+ for(const slot of Object.keys(gearState)){
+  const names={helmet:['helmet','helmRidge'],armor:['armor','armorTrim','shoulderL','shoulderR'],wings:['wingL','wingR'],weapon:['blade','bladeGuard','bladeGrip'],shield:['shield','shieldBoss']};
+  for(const name of names[slot])if(gearParts[name])gearParts[name].visible=gearState[slot];
+  const button=document.querySelector('[data-gear="'+slot+'"]');
+  if(button){button.disabled=!unlockedGear[slot];button.classList.toggle('equipped',gearState[slot]);button.setAttribute('aria-pressed',String(gearState[slot]))}
+ }
+ updateGearStats();updateLoot();renderInventory();
+ const hp=document.querySelector('#hpbar'),xp=document.querySelector('.xp i');
+ if(hp)hp.style.width=state.hp+'%';if(xp)xp.style.width=state.xp+'%';
+ saveGame();
+}
+function setGear(slot,on){
+ if(!unlockedGear[slot]){toast('Você ainda não encontrou este equipamento');return}
+ gearState[slot]=on;
+ const names={helmet:['helmet','helmRidge'],armor:['armor','armorTrim','shoulderL','shoulderR'],wings:['wingL','wingR'],weapon:['blade','bladeGuard','bladeGrip'],shield:['shield','shieldBoss']};
+ for(const name of names[slot]||[]){if(gearParts[name])gearParts[name].visible=on}
+ const button=document.querySelector('[data-gear="'+slot+'"]');
+ if(button){button.classList.toggle('equipped',on);button.setAttribute('aria-pressed',String(on))}
+ updateGearStats();renderInventory();saveGame();
+ toast((on?'Equipado: ':'Removido: ')+({helmet:'Elmo',armor:'Armadura',wings:'Asas',weapon:'Espada',shield:'Escudo'}[slot]));
+}
+document.querySelectorAll('[data-gear]').forEach(button=>{
+ const slot=button.dataset.gear;
+ button.addEventListener('click',()=>setGear(slot,!gearState[slot]));
+});
+applyInitialGear();
+document.querySelector('#gear-toggle')?.addEventListener('click',()=>{
+ const panel=document.querySelector('#gear-panel');
+ panel.hidden=!panel.hidden;
+});
+
+/* Comerciante da ferraria e economia local */
+const merchant=new THREE.Group();merchant.position.set(12.2,0,9.2);scene.add(merchant);
+const merchantBody=new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,.95,8),mat(0x51402f));merchantBody.position.y=.72;merchant.add(merchantBody);
+const merchantHead=new THREE.Mesh(new THREE.SphereGeometry(.23,8,7),mat(0xb99a78));merchantHead.position.y=1.38;merchant.add(merchantHead);
+const merchantHood=new THREE.Mesh(new THREE.ConeGeometry(.3,.42,8),mat(0x273b38));merchantHood.position.y=1.66;merchant.add(merchantHood);
+const merchantSign=new THREE.Mesh(new THREE.BoxGeometry(.8,.45,.08),gold);merchantSign.position.set(0,1.95,.05);merchant.add(merchantSign);
+const shopPanel=document.querySelector('#shop-panel');
+const shopHint=document.querySelector('#shop-hint');
+function refreshShop(){
+ const coins=document.querySelector('#shop-coins'),bones=document.querySelector('#shop-bones');
+ if(coins)coins.textContent=loot.coin;if(bones)bones.textContent=loot.bone;
+ document.querySelectorAll('[data-buy]').forEach(b=>b.disabled=loot.coin<Number(b.dataset.price));
+ const sell=document.querySelector('[data-sell-bones]');if(sell)sell.disabled=loot.bone<1;
+}
+function buyItem(item,price){
+ if(loot.coin<price){toast('Moedas insuficientes');return}
+ loot.coin-=price;
+ if(item==='potion')inventory.potion++;
+ else {unlockedGear[item]=true;renderInventory();applyInitialGear()}
+ saveGame();updateLoot();renderInventory();refreshShop();
+ toast(item==='potion'?'Poção comprada': 'Novo equipamento desbloqueado!');
+}
+function sellBones(){
+ if(loot.bone<1){toast('Você não tem fragmentos para vender');return}
+ const amount=loot.bone;loot.bone=0;loot.coin+=amount*2;
+ updateLoot();refreshShop();saveGame();toast('Fragmentos vendidos · +'+amount*2+' moedas');
+}
+document.querySelectorAll('[data-buy]').forEach(button=>button.addEventListener('click',()=>buyItem(button.dataset.buy,Number(button.dataset.price))));
+document.querySelector('[data-sell-bones]')?.addEventListener('click',sellBones);
+document.querySelector('#shop-close')?.addEventListener('click',()=>{shopPanel.hidden=true});
+function updateShopProximity(){
+ const near=Math.hypot(state.x-merchant.position.x,state.z-merchant.position.z)<3.4;
+ shopHint.hidden=!near;
+ if(!near)shopPanel.hidden=true;
+ requestAnimationFrame(updateShopProximity);
+}
+document.querySelector('#shop-open')?.addEventListener('click',()=>{if(shopHint.hidden)return;shopPanel.hidden=false;refreshShop()});
+updateShopProximity();
+
+/* Sistema de missões e níveis */
+const elder=new THREE.Group();elder.position.set(-3.8,0,1.4);scene.add(elder);
+const elderRobe=new THREE.Mesh(new THREE.CylinderGeometry(.3,.38,1.05,8),mat(0x38434b));elderRobe.position.y=.78;elder.add(elderRobe);
+const elderHead=new THREE.Mesh(new THREE.SphereGeometry(.22,8,7),mat(0xb99a78));elderHead.position.y=1.48;elder.add(elderHead);
+const elderHood=new THREE.Mesh(new THREE.ConeGeometry(.29,.4,8),mat(0x4b3b32));elderHood.position.y=1.72;elder.add(elderHood);
+const elderStaff=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,1.8,6),wood);elderStaff.position.set(.42,.9,0);elderStaff.rotation.z=-.08;elder.add(elderStaff);
+const levelLabel=document.querySelector('.playername span');
+function refreshProgress(){
+ if(levelLabel)levelLabel.textContent='NV. '+String(playerLevel).padStart(2,'0');
+ const bar=document.querySelector('.xp i');if(bar)bar.style.width=state.xp+'%';
+ const title=document.querySelector('.quest b'),desc=document.querySelector('.quest span');
+ if(title)title.textContent=questDone?'O pedido do ancião · concluído':'O primeiro sinal';
+ if(desc)desc.textContent=questDone?'Missão concluída. Explore o vale e continue lutando.':'Derrote '+Math.max(0,3-questProgress)+' esqueletos ('+questProgress+'/3).';
+}
+function awardXP(amount){
+ state.xp+=amount;
+ while(state.xp>=100){state.xp-=100;playerLevel++;loot.coin+=3;toast('Nível '+playerLevel+' alcançado · +3 moedas!')}
+ refreshProgress();updateLoot();saveGame();
+}
+function recordSkeletonDefeat(){
+ if(questDone)return;
+ questProgress=Math.min(3,questProgress+1);refreshProgress();
+ if(questProgress>=3){
+  questDone=true;loot.coin+=10;inventory.potion+=2;awardXP(50);
+  toast('Missão concluída · +10 moedas e 2 poções!');
+ }else saveGame();
+}
+const elderHint=document.querySelector('#elder-hint'),dialogPanel=document.querySelector('#dialog-panel');
+function openElderDialog(){
+ const text=document.querySelector('#dialog-text'),action=document.querySelector('#quest-action');
+ if(questDone){text.textContent='Você cumpriu sua promessa. O vale respira um pouco mais tranquilo. Continue fortalecendo-se, viajante.';action.textContent='FECHAR';}
+ else if(questProgress===0){text.textContent='As ruínas despertaram os mortos. Derrote três esqueletos que rondam o vale. Trago uma recompensa: moedas antigas, poções e experiência.';action.textContent='ACEITAR MISSÃO';}
+ else{text.textContent='Os mortos ainda rondam as ruínas. Você derrotou '+questProgress+' de 3 esqueletos. Volte quando terminar.';action.textContent='ENTENDI';}
+ dialogPanel.hidden=false;
+}
+document.querySelector('#elder-talk')?.addEventListener('click',openElderDialog);
+document.querySelector('#dialog-close')?.addEventListener('click',()=>dialogPanel.hidden=true);
+document.querySelector('#quest-action')?.addEventListener('click',()=>{
+ if(questProgress===0&&!questDone)toast('Missão aceita · derrote 3 esqueletos');
+ dialogPanel.hidden=true;refreshProgress();saveGame();
+});
+function updateElderProximity(){
+ const near=Math.hypot(state.x-elder.position.x,state.z-elder.position.z)<3.2;
+ elderHint.hidden=!near;
+ requestAnimationFrame(updateElderProximity);
+}
+updateElderProximity();refreshProgress();
