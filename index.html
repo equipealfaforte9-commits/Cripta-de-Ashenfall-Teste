@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#090d14"><title>Cripta de Ashenfall</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+  <div id="game"></div>
+  <div class="vignette"></div>
+  <header class="topbar"><div class="brand"><span class="sigil">✦</span><div><b>CRIPTA DE ASHENFALL</b><small>FRONTEIRA DAS CINZAS</small></div></div><div class="zone">REGIÃO I · VALE ESQUECIDO</div><button id="sound" class="iconbtn" aria-label="Som">♫</button></header>
+  <section class="status"><div class="portrait">♜</div><div class="bars"><div class="playername">Cavaleiro Errante <span>NV. 01</span></div><div class="bar hp"><i id="hpbar"></i></div><div class="bar mp"><i></i></div><div class="bar xp"><i></i></div></div></section>
+  <div class="quest"><small>MISSÃO ATUAL</small><b>O primeiro sinal</b><span>Explore as ruínas e derrote um esqueleto.</span></div>
+  <div class="bottomleft"><div class="hint">WASD / JOYSTICK · MOVER</div><div class="hint">ARRASTE A TELA · CÂMERA</div></div>
+  <div id="joystick" class="joystick"><div id="stick"></div></div>
+  <button id="attack" class="attack"><span>⚔</span><small>ATACAR</small></button>
+  <button id="gear-toggle" class="gear-toggle">EQUIP.</button><div id="gear-panel" class="gear-panel" hidden><b>EQUIPAMENTO</b><div class="gear-stats"><span>DANO <strong id="gear-damage">1</strong></span><span>DEFESA <strong id="gear-defense">0</strong></span></div><div id="bag-items" class="bag-items"></div><div class="loot-list"><span>Fragmentos ósseos <strong id="loot-bone">0</strong></span><span>Moedas antigas <strong id="loot-coin">0</strong></span></div><button data-gear="helmet" aria-pressed="false">ELMO</button><button data-gear="armor" aria-pressed="false">ARMADURA</button><button data-gear="wings" aria-pressed="false">ASAS</button><button data-gear="weapon" aria-pressed="false">ESPADA</button><button data-gear="shield" aria-pressed="false">ESCUDO</button></div><div class="hotbar"><button id="skill-potion" aria-label="Poção, tecla 1">1<br><small>POÇÃO</small></button><button id="skill-spin" aria-label="Golpe giratório, tecla 2">2<br><small>GIRO</small></button><button id="skill-dash" aria-label="Investida, tecla 3">3<br><small>AVANÇO</small></button></div>
+  <div id="elder-hint" class="elder-hint" hidden><button id="elder-talk">FALAR COM O ANCIÃO</button></div><section id="dialog-panel" class="dialog-panel" hidden><header><b>O ANCIÃO DO VALE</b><button id="dialog-close" aria-label="Fechar">×</button></header><p id="dialog-text"></p><button id="quest-action">ACEITAR MISSÃO</button></section><div id="shop-hint" class="shop-hint" hidden><button id="shop-open">FALAR COM COMERCIANTE</button></div><section id="shop-panel" class="shop-panel" hidden><header><b>FERRARIA DE ASHENFALL</b><button id="shop-close" aria-label="Fechar">×</button></header><p>Moedas disponíveis: <strong id="shop-coins">0</strong></p><div class="shop-items"><button data-buy="potion" data-price="3">Poção de vida <span>3 moedas</span></button><button data-buy="helmet" data-price="12">Elmo de ferro <span>12 moedas</span></button><button data-buy="armor" data-price="18">Armadura de ferro <span>18 moedas</span></button><button data-buy="shield" data-price="10">Escudo reforçado <span>10 moedas</span></button><button data-buy="weapon" data-price="15">Espada de aço <span>15 moedas</span></button><button data-buy="wings" data-price="25">Asas antigas <span>25 moedas</span></button></div><button class="sell-bones" data-sell-bones>Vender todos os fragmentos ósseos ×2 moedas cada (<strong id="shop-bones">0</strong>)</button></section><div id="toast" class="toast">Bem-vindo ao Vale Esquecido</div>
+  <div id="rotate" class="rotate">Gire o celular para jogar na horizontal</div>
+  <script type="module" src="./game.js"></script>
+  <script src="./mobile-orientation.js" defer></script>
+</body></html>
